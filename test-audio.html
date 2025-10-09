@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prueba de Audio - Monitor de Descanso Médico</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1976d2;
+            text-align: center;
+        }
+        .test-button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            background: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .test-button:hover {
+            background: #1565c0;
+        }
+        .status {
+            margin-top: 20px;
+            padding: 10px;
+            background: #e8f5e8;
+            border-radius: 5px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🔊 Prueba de Sistema de Audio</h1>
+        <p>Haz clic en los botones para probar la reproducción de audio:</p>
+        
+        <button class="test-button" onclick="testAudio('no-apto')">
+            ❌ Probar Audio: "No Apto para Trabajar"
+        </button>
+        
+        <button class="test-button" onclick="testAudio('precaución')">
+            ⚠️ Probar Audio: "Descanso Suficiente"
+        </button>
+        
+        <button class="test-button" onclick="testAudio('apto')">
+            ✅ Probar Audio: "Apto para Trabajar"
+        </button>
+        
+        <button class="test-button" onclick="stopAllAudio()">
+            ⏹️ Detener Todo el Audio
+        </button>
+        
+        <div id="status" class="status">
+            Listo para probar audio
+        </div>
+    </div>
+
+    <script>
+        // Sistema de audio de prueba
+        class TestAudioSystem {
+            constructor() {
+                this.audios = {
+                    noApto: new Audio('audio/no_apto.mp3'),
+                    descansoSuficiente: new Audio('audio/descanso_suficiente.mp3'),
+                    apto: new Audio('audio/apto.mp3')
+                };
+
+                this.setupAudioProperties();
+            }
+
+            setupAudioProperties() {
+                Object.values(this.audios).forEach(audio => {
+                    audio.preload = 'auto';
+                    audio.volume = 0.8;
+                    
+                    // Agregar event listeners para mostrar estado
+                    audio.addEventListener('play', () => {
+                        document.getElementById('status').textContent = '🔊 Reproduciendo audio...';
+                    });
+                    
+                    audio.addEventListener('ended', () => {
+                        document.getElementById('status').textContent = '✅ Audio reproducido completamente';
+                    });
+                    
+                    audio.addEventListener('error', (e) => {
+                        document.getElementById('status').textContent = '❌ Error al reproducir audio: ' + e.message;
+                    });
+                });
+            }
+
+            playAudioForState(state) {
+                this.stopAllAudios();
+
+                let audioToPlay = null;
+                let statusText = '';
+
+                switch (state) {
+                    case 'no-apto':
+                        audioToPlay = this.audios.noApto;
+                        statusText = 'Reproduciendo: No Apto para Trabajar';
+                        break;
+                    case 'precaución':
+                        audioToPlay = this.audios.descansoSuficiente;
+                        statusText = 'Reproduciendo: Descanso Suficiente';
+                        break;
+                    case 'apto':
+                        audioToPlay = this.audios.apto;
+                        statusText = 'Reproduciendo: Apto para Trabajar';
+                        break;
+                }
+
+                if (audioToPlay) {
+                    audioToPlay.play().catch(error => {
+                        document.getElementById('status').textContent = '❌ Error: ' + error.message;
+                    });
+                    document.getElementById('status').textContent = statusText;
+                }
+            }
+
+            stopAllAudios() {
+                Object.values(this.audios).forEach(audio => {
+                    audio.pause();
+                    audio.currentTime = 0;
+                });
+            }
+        }
+
+        // Inicializar sistema de audio
+        const audioSystem = new TestAudioSystem();
+
+        // Funciones globales para los botones
+        function testAudio(state) {
+            audioSystem.playAudioForState(state);
+        }
+
+        function stopAllAudio() {
+            audioSystem.stopAllAudios();
+            document.getElementById('status').textContent = '⏹️ Audio detenido';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🧪 Prueba del Modelo de Teachable Machine</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+        background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+        min-height: 100vh;
+      }
+      .test-container {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      }
+      .test-title {
+        color: #1976d2;
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .test-section {
+        margin-bottom: 25px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border-left: 4px solid #1976d2;
+      }
+      .test-button {
+        background: #1976d2;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 1rem;
+        margin: 10px 5px;
+        transition: background 0.3s ease;
+      }
+      .test-button:hover {
+        background: #1565c0;
+      }
+      .test-button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+      }
+      .status-display {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin: 15px 0;
+        padding: 15px;
+        background: white;
+        border-radius: 8px;
+        border: 2px solid #e0e0e0;
+      }
+      .status-emoji {
+        font-size: 2rem;
+      }
+      .status-text {
+        font-size: 1.2rem;
+        font-weight: 600;
+      }
+      .log-container {
+        background: #1e1e1e;
+        color: #00ff00;
+        padding: 20px;
+        border-radius: 8px;
+        font-family: "Courier New", monospace;
+        font-size: 0.9rem;
+        max-height: 400px;
+        overflow-y: auto;
+        margin-top: 20px;
+      }
+      .log-entry {
+        margin-bottom: 5px;
+      }
+      .log-timestamp {
+        color: #888;
+      }
+      .success {
+        color: #4caf50;
+      }
+      .error {
+        color: #f44336;
+      }
+      .warning {
+        color: #ff9800;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="test-container">
+      <h1 class="test-title">🧪 Prueba del Modelo de Teachable Machine</h1>
+
+      <div class="test-section">
+        <h3>📊 Estado del Modelo</h3>
+        <div class="status-display">
+          <span class="status-emoji" id="modelStatusEmoji">🤔</span>
+          <span class="status-text" id="modelStatusText"
+            >Preparando prueba...</span
+          >
+        </div>
+      </div>
+
+      <div class="test-section">
+        <h3>🔧 Pruebas del Modelo</h3>
+        <div style="text-align: center">
+          <button
+            class="test-button"
+            id="testRealBtn"
+            onclick="testRealModel()"
+          >
+            🤖 Probar Modelo Real
+          </button>
+          <button
+            class="test-button"
+            id="testSimulatedBtn"
+            onclick="testSimulatedModel()"
+          >
+            🎭 Probar Modelo Simulado
+          </button>
+          <button class="test-button" onclick="clearLog()">
+            🗑️ Limpiar Log
+          </button>
+        </div>
+      </div>
+
+      <div class="test-section">
+        <h3>📋 Información del Modelo</h3>
+        <p>
+          <strong>URL del Modelo:</strong>
+          <code>https://teachablemachine.withgoogle.com/models/VL5Z-nFRZ/</code>
+        </p>
+        <p><strong>Estado:</strong> <span id="modelInfo">No probado</span></p>
+        <p><strong>Última Prueba:</strong> <span id="lastTest">Nunca</span></p>
+      </div>
+
+      <div class="test-section">
+        <h3>🔍 Log de Pruebas</h3>
+        <div class="log-container" id="testLog">
+          <div class="log-entry">
+            <span class="log-timestamp">[00:00:00]</span> 🧪 Sistema de prueba
+            inicializado
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Variables de estado
+      let currentModel = null;
+      let modelStatus = "none";
+
+      // Elementos del DOM
+      const statusEmoji = document.getElementById("modelStatusEmoji");
+      const statusText = document.getElementById("modelStatusText");
+      const modelInfo = document.getElementById("modelInfo");
+      const lastTest = document.getElementById("lastTest");
+      const logContainer = document.getElementById("testLog");
+      const testRealBtn = document.getElementById("testRealBtn");
+      const testSimulatedBtn = document.getElementById("testSimulatedBtn");
+
+      // URL del modelo de Teachable Machine
+      const modelUrl =
+        "https://teachablemachine.withgoogle.com/models/VL5Z-nFRZ/";
+
+      // Función para agregar log
+      function addLog(message, type = "info") {
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = document.createElement("div");
+        logEntry.className = "log-entry";
+
+        let className = "";
+        if (type === "success") className = "success";
+        else if (type === "error") className = "error";
+        else if (type === "warning") className = "warning";
+
+        logEntry.innerHTML = `<span class="log-timestamp">[${timestamp}]</span> <span class="${className}">${message}</span>`;
+        logContainer.appendChild(logEntry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+      }
+
+      // Función para actualizar el estado
+      function updateStatus(emoji, text, info) {
+        statusEmoji.textContent = emoji;
+        statusText.textContent = text;
+        modelInfo.textContent = info;
+        lastTest.textContent = new Date().toLocaleTimeString();
+      }
+
+      // Función para probar el modelo real
+      async function testRealModel() {
+        testRealBtn.disabled = true;
+        testSimulatedBtn.disabled = true;
+
+        updateStatus("🔄", "Probando modelo real...", "Cargando...");
+        addLog(
+          "🤖 Iniciando prueba del modelo real de Teachable Machine",
+          "info"
+        );
+
+        try {
+          // Intentar múltiples URLs posibles
+          const possibleUrls = [
+            modelUrl + "model.json",
+            modelUrl + "model.json?version=1",
+            modelUrl.replace(/\/$/, "") + "/model.json",
+          ];
+
+          let modelLoaded = false;
+
+          for (const url of possibleUrls) {
+            try {
+              addLog(`🔄 Intentando cargar desde: ${url}`, "info");
+              currentModel = await tf.loadLayersModel(url);
+              addLog(`✅ Modelo cargado exitosamente desde: ${url}`, "success");
+              modelLoaded = true;
+              break;
+            } catch (error) {
+              addLog(
+                `❌ Falló carga desde: ${url} - ${error.message}`,
+                "error"
+              );
+            }
+          }
+
+          if (modelLoaded) {
+            // Probar el modelo con datos simulados
+            addLog("🧪 Probando modelo con datos simulados...", "info");
+
+            const testInput = tf.randomNormal([1, 224, 224, 3]);
+            const predictions = await currentModel.predict(testInput);
+            const predictionArray = await predictions.data();
+
+            addLog(
+              `📊 Predicciones obtenidas: [${predictionArray
+                .map((p) => p.toFixed(3))
+                .join(", ")}]`,
+              "success"
+            );
+
+            // Limpiar tensores
+            testInput.dispose();
+            predictions.dispose();
+
+            updateStatus(
+              "✅",
+              "Modelo real funcionando correctamente",
+              "Cargado y probado"
+            );
+            addLog(
+              "🎉 Modelo real de Teachable Machine funcionando correctamente",
+              "success"
+            );
+          } else {
+            throw new Error("No se pudo cargar el modelo desde ninguna URL");
+          }
+        } catch (error) {
+          updateStatus("❌", "Error al cargar modelo real", "Error");
+          addLog(`❌ Error al probar modelo real: ${error.message}`, "error");
+          addLog(
+            "💡 Sugerencia: Verifica que el modelo esté disponible públicamente",
+            "warning"
+          );
+        }
+
+        testRealBtn.disabled = false;
+        testSimulatedBtn.disabled = false;
+      }
+
+      // Función para probar el modelo simulado
+      async function testSimulatedModel() {
+        testRealBtn.disabled = true;
+        testSimulatedBtn.disabled = true;
+
+        updateStatus("🔄", "Probando modelo simulado...", "Cargando...");
+        addLog("🎭 Iniciando prueba del modelo simulado", "info");
+
+        try {
+          // Crear modelo simulado
+          currentModel = {
+            predict: async (input) => {
+              const random = Math.random();
+              let predictions;
+
+              if (random < 0.4) {
+                predictions = [[0.1, 0.8, 0.1]]; // ojos cerrados
+              } else if (random < 0.8) {
+                predictions = [[0.8, 0.1, 0.1]]; // ojos abiertos
+              } else {
+                predictions = [[0.1, 0.1, 0.8]]; // indefinido
+              }
+
+              return tf.tensor(predictions);
+            },
+          };
+
+          addLog("✅ Modelo simulado creado", "success");
+
+          // Probar el modelo simulado
+          addLog("🧪 Probando modelo simulado con datos simulados...", "info");
+
+          const testInput = tf.randomNormal([1, 224, 224, 3]);
+          const predictions = await currentModel.predict(testInput);
+          const predictionArray = await predictions.data();
+
+          addLog(
+            `📊 Predicciones obtenidas: [${predictionArray
+              .map((p) => p.toFixed(3))
+              .join(", ")}]`,
+            "success"
+          );
+
+          // Limpiar tensores
+          testInput.dispose();
+          predictions.dispose();
+
+          updateStatus(
+            "✅",
+            "Modelo simulado funcionando correctamente",
+            "Simulado y probado"
+          );
+          addLog("🎉 Modelo simulado funcionando correctamente", "success");
+        } catch (error) {
+          updateStatus("❌", "Error al probar modelo simulado", "Error");
+          addLog(
+            `❌ Error al probar modelo simulado: ${error.message}`,
+            "error"
+          );
+        }
+
+        testRealBtn.disabled = false;
+        testSimulatedBtn.disabled = false;
+      }
+
+      // Función para limpiar el log
+      function clearLog() {
+        logContainer.innerHTML =
+          '<div class="log-entry"><span class="log-timestamp">[00:00:00]</span> 🗑️ Log limpiado</div>';
+      }
+
+      // Inicializar
+      addLog(
+        "🧪 Sistema de prueba del modelo de Teachable Machine iniciado",
+        "info"
+      );
+      addLog(
+        "📋 URL del modelo: https://teachablemachine.withgoogle.com/models/VL5Z-nFRZ/",
+        "info"
+      );
+    </script>
+  </body>
+</html>

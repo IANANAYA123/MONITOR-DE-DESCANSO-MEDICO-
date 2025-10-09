@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🧪 Demo - Conteo Automático de Sueño</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+        background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+        min-height: 100vh;
+      }
+      .demo-container {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      }
+      .demo-title {
+        color: #1976d2;
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .demo-section {
+        margin-bottom: 25px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border-left: 4px solid #1976d2;
+      }
+      .demo-button {
+        background: #1976d2;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 1rem;
+        margin: 10px 5px;
+        transition: background 0.3s ease;
+      }
+      .demo-button:hover {
+        background: #1565c0;
+      }
+      .demo-button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+      }
+      .status-display {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin: 15px 0;
+        padding: 15px;
+        background: white;
+        border-radius: 8px;
+        border: 2px solid #e0e0e0;
+      }
+      .status-emoji {
+        font-size: 2rem;
+      }
+      .status-text {
+        font-size: 1.2rem;
+        font-weight: 600;
+      }
+      .timer-display {
+        text-align: center;
+        margin: 20px 0;
+      }
+      .timer-value {
+        font-size: 3rem;
+        font-weight: 700;
+        color: #1976d2;
+        font-family: "Courier New", monospace;
+      }
+      .log-container {
+        background: #1e1e1e;
+        color: #00ff00;
+        padding: 20px;
+        border-radius: 8px;
+        font-family: "Courier New", monospace;
+        font-size: 0.9rem;
+        max-height: 300px;
+        overflow-y: auto;
+        margin-top: 20px;
+      }
+      .log-entry {
+        margin-bottom: 5px;
+      }
+      .log-timestamp {
+        color: #888;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-container">
+      <h1 class="demo-title">
+        🧪 Demo - Sistema de Conteo Automático de Sueño
+      </h1>
+
+      <div class="demo-section">
+        <h3>📊 Estado Actual del Sistema</h3>
+        <div class="status-display">
+          <span class="status-emoji" id="demoStatusEmoji">🤔</span>
+          <span class="status-text" id="demoStatusText"
+            >Sistema listo - Conteo automático activado</span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h3>⏱️ Timer de Sueño</h3>
+        <div class="timer-display">
+          <div class="timer-value" id="demoTimerValue">00:00</div>
+          <p>Tiempo acumulado de sueño</p>
+        </div>
+        <div style="text-align: center">
+          <button
+            class="demo-button"
+            id="demoStartBtn"
+            onclick="simulateSleep()"
+          >
+            😴 Simular Sueño
+          </button>
+          <button
+            class="demo-button"
+            id="demoWakeBtn"
+            onclick="simulateWake()"
+            disabled
+          >
+            👀 Simular Despertar
+          </button>
+          <button class="demo-button" onclick="resetDemo()">
+            🔄 Reiniciar Demo
+          </button>
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h3>📋 Instrucciones de Uso</h3>
+        <ol>
+          <li>
+            <strong>Automático</strong>: El sistema detecta automáticamente
+            cuando los ojos están cerrados y inicia el conteo
+          </li>
+          <li>
+            <strong>Acumulativo</strong>: El tiempo se suma durante toda la
+            sesión, incluso si duerme por tramos
+          </li>
+          <li>
+            <strong>Tiempo Real</strong>: El contador se actualiza cada segundo
+            cuando está durmiendo
+          </li>
+          <li>
+            <strong>Evaluación</strong>: Al finalizar, se evalúa si el empleado
+            está apto para continuar
+          </li>
+        </ol>
+      </div>
+
+      <div class="demo-section">
+        <h3>🔍 Log del Sistema</h3>
+        <div class="log-container" id="demoLog">
+          <div class="log-entry">
+            <span class="log-timestamp">[00:00:00]</span> 🩺 Sistema
+            inicializado
+          </div>
+          <div class="log-entry">
+            <span class="log-timestamp">[00:00:00]</span> ✅ Conteo automático
+            activado
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Variables de estado para la demo
+      let demoState = "awake";
+      let demoSleepTime = 0;
+      let demoInterval = null;
+      let demoIsRunning = false;
+
+      // Elementos del DOM
+      const statusEmoji = document.getElementById("demoStatusEmoji");
+      const statusText = document.getElementById("demoStatusText");
+      const timerValue = document.getElementById("demoTimerValue");
+      const startBtn = document.getElementById("demoStartBtn");
+      const wakeBtn = document.getElementById("demoWakeBtn");
+      const logContainer = document.getElementById("demoLog");
+
+      // Función para agregar log
+      function addLog(message) {
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = document.createElement("div");
+        logEntry.className = "log-entry";
+        logEntry.innerHTML = `<span class="log-timestamp">[${timestamp}]</span> ${message}`;
+        logContainer.appendChild(logEntry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+      }
+
+      // Función para actualizar el estado
+      function updateDemoState(newState) {
+        demoState = newState;
+
+        switch (newState) {
+          case "sleeping":
+            statusEmoji.textContent = "😴";
+            statusText.textContent = "El empleado está dormido - Conteo activo";
+            startBtn.disabled = true;
+            wakeBtn.disabled = false;
+            addLog("😴 Detectado: Ojos cerrados - Iniciando conteo automático");
+            break;
+          case "awake":
+            statusEmoji.textContent = "👀";
+            statusText.textContent =
+              "El empleado está despierto - Conteo pausado";
+            startBtn.disabled = false;
+            wakeBtn.disabled = true;
+            addLog("👀 Detectado: Ojos abiertos - Pausando conteo automático");
+            break;
+          default:
+            statusEmoji.textContent = "🤔";
+            statusText.textContent = "Estado no identificado";
+            startBtn.disabled = false;
+            wakeBtn.disabled = true;
+        }
+      }
+
+      // Función para actualizar el timer
+      function updateDemoTimer() {
+        const minutes = Math.floor(demoSleepTime / 60);
+        const seconds = demoSleepTime % 60;
+        timerValue.textContent = `${minutes
+          .toString()
+          .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+      }
+
+      // Función para simular sueño
+      function simulateSleep() {
+        updateDemoState("sleeping");
+
+        if (!demoIsRunning) {
+          demoIsRunning = true;
+          demoInterval = setInterval(() => {
+            if (demoState === "sleeping") {
+              demoSleepTime += 1;
+              updateDemoTimer();
+
+              // Log cada 30 segundos
+              if (demoSleepTime % 30 === 0) {
+                addLog(
+                  `⏱️ Tiempo acumulado: ${Math.floor(demoSleepTime / 60)}:${(
+                    demoSleepTime % 60
+                  )
+                    .toString()
+                    .padStart(2, "0")}`
+                );
+              }
+            }
+          }, 1000);
+        }
+      }
+
+      // Función para simular despertar
+      function simulateWake() {
+        updateDemoState("awake");
+
+        if (demoIsRunning) {
+          demoIsRunning = false;
+          clearInterval(demoInterval);
+          demoInterval = null;
+        }
+      }
+
+      // Función para reiniciar la demo
+      function resetDemo() {
+        simulateWake();
+        demoSleepTime = 0;
+        updateDemoTimer();
+        addLog("🔄 Demo reiniciada");
+      }
+
+      // Inicializar la demo
+      addLog("🧪 Demo del Monitor de Descanso Médico iniciada");
+      addLog(
+        "📋 El sistema funciona automáticamente basado en la detección de ojos"
+      );
+    </script>
+  </body>
+</html>

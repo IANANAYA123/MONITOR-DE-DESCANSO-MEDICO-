@@ -23,6 +23,9 @@ class SleepMonitor {
     this.evaluationResult = document.getElementById("evaluationResult");
     this.loadingOverlay = document.getElementById("loadingOverlay");
 
+    // Sistema de audio
+    this.audioSystem = new AudioSystem();
+
     // Registration elements
     this.registrationScreen = document.getElementById("registrationScreen");
     this.mainApplication = document.getElementById("mainApplication");
@@ -121,6 +124,36 @@ class SleepMonitor {
     this.registrationForm.addEventListener("submit", (e) => {
       this.handleRegistrationSubmit(e);
     });
+
+    // Observer para detectar cambios en el resultado de evaluación
+    this.setupEvaluationResultObserver();
+  }
+
+  /**
+   * Configura un observer para detectar cambios en el resultado de evaluación
+   */
+  setupEvaluationResultObserver() {
+    // Observer para detectar cambios en el texto del resultado
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.type === 'childList' || mutation.type === 'characterData') {
+          const resultTitle = document.getElementById("resultTitle");
+          if (resultTitle && resultTitle.textContent) {
+            // Reproducir audio basado en el texto del resultado
+            this.audioSystem.playAudioForStatusText(resultTitle.textContent);
+          }
+        }
+      });
+    });
+
+    // Observar cambios en el elemento de resultado de evaluación
+    observer.observe(this.evaluationResult, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+
+    console.log("🔊 Observer de audio configurado para resultado de evaluación");
   }
 
   /**
@@ -825,6 +858,9 @@ Este informe ha sido generado automáticamente por el sistema de monitoreo de de
     // Aplicar clase de resultado
     this.evaluationResult.className = `evaluation-result ${result}`;
     this.evaluationResult.style.display = "block";
+
+    // Reproducir audio correspondiente al resultado
+    this.audioSystem.playAudioForState(result);
   }
 
   /**
@@ -851,6 +887,101 @@ Este informe ha sido generado automáticamente por el sistema de monitoreo de de
   showError(message) {
     alert("Error: " + message);
     this.hideLoading();
+  }
+}
+
+/**
+ * Sistema de reproducción automática de audio
+ * Maneja la reproducción de audios según el estado del sistema
+ */
+class AudioSystem {
+  constructor() {
+    // Crear elementos de audio para cada estado
+    this.audios = {
+      noApto: new Audio('audio/no_apto.mp3'),
+      descansoSuficiente: new Audio('audio/descanso_suficiente.mp3'),
+      apto: new Audio('audio/apto.mp3')
+    };
+
+    // Configurar propiedades de audio
+    this.setupAudioProperties();
+
+    // Estado anterior para detectar cambios
+    this.previousState = null;
+  }
+
+  /**
+   * Configura las propiedades de los elementos de audio
+   */
+  setupAudioProperties() {
+    Object.values(this.audios).forEach(audio => {
+      audio.preload = 'auto';
+      audio.volume = 0.8; // Volumen moderado
+    });
+  }
+
+  /**
+   * Reproduce el audio correspondiente al estado
+   * @param {string} state - Estado del sistema ('no-apto', 'precaución', 'apto')
+   */
+  playAudioForState(state) {
+    // Evitar reproducir el mismo audio consecutivamente
+    if (this.previousState === state) {
+      return;
+    }
+
+    let audioToPlay = null;
+
+    switch (state) {
+      case 'no-apto':
+        audioToPlay = this.audios.noApto;
+        break;
+      case 'precaución':
+        audioToPlay = this.audios.descansoSuficiente;
+        break;
+      case 'apto':
+        audioToPlay = this.audios.apto;
+        break;
+      default:
+        return; // No reproducir audio para estados no reconocidos
+    }
+
+    if (audioToPlay) {
+      // Detener cualquier audio que esté reproduciéndose
+      this.stopAllAudios();
+
+      // Reproducir el nuevo audio
+      audioToPlay.play().catch(error => {
+        console.warn('Error al reproducir audio:', error);
+      });
+
+      this.previousState = state;
+      console.log(`🔊 Reproduciendo audio para estado: ${state}`);
+    }
+  }
+
+  /**
+   * Detiene todos los audios que estén reproduciéndose
+   */
+  stopAllAudios() {
+    Object.values(this.audios).forEach(audio => {
+      audio.pause();
+      audio.currentTime = 0;
+    });
+  }
+
+  /**
+   * Reproduce audio basado en el texto del estado mostrado
+   * @param {string} statusText - Texto del estado mostrado en la interfaz
+   */
+  playAudioForStatusText(statusText) {
+    if (statusText.includes('No Apto') || statusText.includes('No apto')) {
+      this.playAudioForState('no-apto');
+    } else if (statusText.includes('Descanso Suficiente') || statusText.includes('Descansó suficiente')) {
+      this.playAudioForState('precaución');
+    } else if (statusText.includes('Apto') && statusText.includes('trabajar')) {
+      this.playAudioForState('apto');
+    }
   }
 }
 
